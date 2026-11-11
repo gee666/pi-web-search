@@ -179,6 +179,7 @@ test('Anthropic OAuth stream reuses effective system prompt and conservative sea
     assert.match(init.headers['anthropic-beta'], /oauth-2025-04-20/);
     assert.equal(init.headers['anthropic-dangerous-direct-browser-access'], 'true');
     assert.equal(init.headers['x-app'], 'cli');
+    assert.equal(init.headers['user-agent'], 'claude-cli/2.1.280');
     const body = JSON.parse(init.body);
     assert.equal(body.max_tokens, 1024);
     assert.deepEqual(body.system, [{ type: 'text', text: "You are Claude Code, Anthropic's official CLI for Claude." }]);

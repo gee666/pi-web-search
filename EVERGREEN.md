@@ -31,6 +31,8 @@ protocol assumptions, not internal Pi APIs. Tests inspect session JSONL only as 
 ## Weak points
 Provider HTTP/SSE schemas are implemented directly, outside Pi's streaming abstraction.
 Codex endpoint/headers and Claude OAuth identity, beta headers and limits can drift.
+Claude OAuth's default user-agent matches Pi 1.5.2 (`claude-cli/2.1.280`);
+this raw-request default must track upstream Claude Code version fixes.
 Google grounding redirects, citation offsets and metadata casing can change.
 Tool preference restoration depends on lifecycle ordering and active-set observations.
 Errors are returned in text/details; callers must inspect details, not only isError.
