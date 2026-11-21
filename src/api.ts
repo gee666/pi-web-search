@@ -623,9 +623,6 @@ async function callOpenAIStream(
             stream: true,
             store: false,
         };
-        if (model.reasoning) {
-            requestBody.reasoning = { effort: "none" };
-        }
     }
 
     const response = await fetch(requestUrl, {

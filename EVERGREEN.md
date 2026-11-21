@@ -7,6 +7,8 @@
 
 ## Intent
 Search with the currently selected Google, OpenAI, Codex OAuth or Anthropic model.
+OpenAI native search leaves reasoning effort to provider/model defaults; GPT-6.2
+Astra/Sol reject `none` and `minimal`.
 Keep unsupported tools out of the model's declarations while respecting user disables.
 Return sources, search evidence and URL retrieval status, not just plausible prose.
 Warn explicitly when native search or URL retrieval evidence is absent.

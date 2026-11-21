@@ -87,6 +87,28 @@ test('OpenAI stream exposes native search calls, queries, URLs, and citations', 
   }
 });
 
+for (const id of ['gpt-6.2-astra', 'gpt-6.2-sol']) {
+  for (const api of ['openai-responses', 'openai-codex-responses']) {
+    test(`${api} ${id} preserves provider reasoning defaults`, async () => {
+      const previousFetch = globalThis.fetch;
+      globalThis.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        assert.equal(body.model, id);
+        assert.equal(Object.hasOwn(body, 'reasoning'), false);
+        return makeResponse([{ data: { type: 'response.completed', response: { output: [] } } }]);
+      };
+      try {
+        await callApiStream(mockCtx(), {
+          id, api, provider: 'proxy-provider', reasoning: true,
+          baseUrl: 'https://example.test/v1', headers: {},
+        }, { contents: [{ parts: [{ text: 'Search news' }] }] });
+      } finally {
+        globalThis.fetch = previousFetch;
+      }
+    });
+  }
+}
+
 test('OpenAI Codex OAuth stream uses codex endpoint and exposes web search', async () => {
   const previousFetch = globalThis.fetch;
   const tokenPayload = Buffer.from(JSON.stringify({ 'https://api.openai.com/auth': { chatgpt_account_id: 'acct_test' } })).toString('base64url');
