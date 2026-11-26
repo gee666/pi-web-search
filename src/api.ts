@@ -527,6 +527,9 @@ async function callGoogleStream(
 
         // Unwrap response for internal APIs
         const data = chunk.response || chunk;
+        if (data.promptFeedback?.blockReason) {
+            throw new Error(`Google prompt blocked: ${JSON.stringify(data.promptFeedback)}`);
+        }
         const candidate = data.candidates?.[0];
 
         if (candidate?.content?.parts) {

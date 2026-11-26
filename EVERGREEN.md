@@ -36,6 +36,7 @@ Codex endpoint/headers and Claude OAuth identity, beta headers and limits can dr
 Claude OAuth's default user-agent matches Pi 1.5.2 (`claude-cli/2.1.280`);
 this raw-request default must track upstream Claude Code version fixes.
 Google grounding redirects, citation offsets and metadata casing can change.
+Google prompt blocks surface provider block reason and safety feedback as tool errors.
 Tool preference restoration depends on lifecycle ordering and active-set observations.
 Errors are returned in text/details; callers must inspect details, not only isError.
 Live coverage exercises the configured provider only; fixtures cannot prove service access.

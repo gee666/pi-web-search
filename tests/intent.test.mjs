@@ -71,6 +71,22 @@ test('selected model only, missing auth, HTTP/SSE errors and abort remain recove
   });
 });
 
+test('Gemini prompt blocks report the reason and safety feedback for both tools', async () => {
+  const feedback = { blockReason: 'SAFETY', safetyRatings: [{ category: 'HARM_CATEGORY_DANGEROUS_CONTENT', probability: 'HIGH' }] };
+  for (const wrapped of [false, true]) {
+    await withFetch(async () => response([wrapped ? { response: { promptFeedback: feedback } } : { promptFeedback: feedback }]), async () => {
+      for (const tool of [webSearch, urlContext]) {
+        const r = await tool('x', { query: 'q', urls: ['https://example.com'] }, undefined, undefined, ctx(model('google-generative-ai')));
+        assert.equal(r.details.error, true);
+        assert.match(r.content[0].text, /Google prompt blocked/);
+        assert.match(r.content[0].text, /SAFETY/);
+        assert.match(r.content[0].text, /HARM_CATEGORY_DANGEROUS_CONTENT/);
+        assert.doesNotMatch(r.content[0].text, /No answer available/);
+      }
+    });
+  }
+});
+
 test('auth headers and legacy registry fallback are honored without leaking into prompts', async () => {
   for (const registry of [{ getApiKeyAndHeaders: async () => ({ ok: true, headers: { Authorization: 'Bearer header-sentinel', 'X-Proxy': 'proxy-sentinel' } }) }, { getApiKey: async () => 'legacy-sentinel' }]) {
     await withFetch(async (url, init) => {
