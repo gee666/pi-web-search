@@ -37,6 +37,8 @@ Claude OAuth's default user-agent matches Pi 1.5.2 (`claude-cli/2.1.280`);
 this raw-request default must track upstream Claude Code version fixes.
 Google grounding redirects, citation offsets and metadata casing can change.
 Google prompt blocks surface provider block reason and safety feedback as tool errors.
+Native Gemini streams retry `MALFORMED_RESPONSE` once without retaining partial results;
+Pi's own streaming retry does not cover these requests.
 Tool preference restoration depends on lifecycle ordering and active-set observations.
 Errors are returned in text/details; callers must inspect details, not only isError.
 Live coverage exercises the configured provider only; fixtures cannot prove service access.
@@ -44,7 +46,7 @@ Live coverage exercises the configured provider only; fixtures cannot prove serv
 ## Tests
 `npm run test:evergreen`: unit, TypeScript SDK check, HTTP integration, installed Pi E2E.
 `npm test`: parser/citation/auth cases, lifecycle preferences, errors, abort, truncation,
-URL/video formatting and fresh OAuth identity; these protect routing and honest evidence.
+Gemini malformed-response retries, URL/video formatting and fresh OAuth identity.
 `npm run test:integration`: registered tools through real local HTTP/SSE for all four
 API transports; checks selected-model auth, sources, OAuth privacy, Gemini URL/video
 status, no-fallback behavior and warnings for unverified prose.

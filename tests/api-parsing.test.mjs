@@ -279,6 +279,51 @@ test('Google stream exposes grounding queries, chunks, support citations, and re
   }
 });
 
+for (const failsAgain of [false, true]) {
+  test(`Google retries MALFORMED_RESPONSE once (${failsAgain ? 'reports repeated failure' : 'discards partial results'})`, async () => {
+    const previousFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests++;
+      return requests === 1 || failsAgain ? makeResponse([
+        { data: { candidates: [{
+          content: { parts: [{ text: 'Discard this partial answer' }] },
+          groundingMetadata: { webSearchQueries: ['discarded query'] },
+          urlContextMetadata: { urlMetadata: [{ retrievedUrl: 'https://example.com/discarded' }] },
+        }] } },
+        { data: { candidates: [{ finishReason: 'MALFORMED_RESPONSE' }] } },
+      ]) : makeResponse([
+        { data: { candidates: [{ content: { parts: [{ text: 'Retry answer' }] }, finishReason: 'STOP' }] } },
+      ]);
+    };
+
+    try {
+      const request = callApiStream(mockCtx(), {
+        id: 'gemini-test',
+        provider: 'proxy-provider',
+        api: 'google-generative-ai',
+        baseUrl: 'https://example.test/gemini/v1beta',
+        headers: {},
+      }, {
+        contents: [{ role: 'user', parts: [{ text: 'Search OpenAI docs' }] }],
+        tools: [{ google_search: {} }],
+      });
+
+      if (failsAgain) {
+        await assert.rejects(request, /MALFORMED_RESPONSE/);
+      } else {
+        const result = await request;
+        assert.equal(result.text, 'Retry answer');
+        assert.equal(result.nativeSearchUsed, false);
+        assert.equal(result.urlContextMetadata, undefined);
+      }
+      assert.equal(requests, 2);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+}
+
 test('url_context rejects non-Gemini providers with a clear error', async () => {
   const model = {
     id: 'gpt-test',

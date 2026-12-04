@@ -504,55 +504,68 @@ async function callGoogleStream(
         req.headers["x-goog-api-key"] = auth.apiKey;
     }
 
-    const response = await fetch(req.url, {
-        method: "POST",
-        headers: req.headers,
-        body: JSON.stringify(req.body),
-        signal
-    });
-
-    if (!response.ok) {
-        throw new Error(`API error (${response.status}): ${await response.text()}`);
-    }
-
-    let accumulatedText = "";
+    let accumulatedText: string;
     let groundingMetadata: any;
     let urlContextMetadata: any;
 
-    await readSseEvents(response, signal, ({ data: chunk }) => {
-        if (chunk.error) {
-            const errorMsg = chunk.error.message || JSON.stringify(chunk.error);
-            throw new Error(`API error (${chunk.error.code || chunk.error.status || 'unknown'}): ${errorMsg}`);
+    for (let attempt = 0; ; attempt++) {
+        signal?.throwIfAborted();
+        const response = await fetch(req.url, {
+            method: "POST",
+            headers: req.headers,
+            body: JSON.stringify(req.body),
+            signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`API error (${response.status}): ${await response.text()}`);
         }
 
-        // Unwrap response for internal APIs
-        const data = chunk.response || chunk;
-        if (data.promptFeedback?.blockReason) {
-            throw new Error(`Google prompt blocked: ${JSON.stringify(data.promptFeedback)}`);
-        }
-        const candidate = data.candidates?.[0];
+        accumulatedText = "";
+        groundingMetadata = undefined;
+        urlContextMetadata = undefined;
+        let malformed = false;
 
-        if (candidate?.content?.parts) {
-            for (const part of candidate.content.parts) {
-                if (part.text) {
-                    accumulatedText += part.text;
-                    onUpdate?.({
-                        content: [{ type: "text", text: accumulatedText }],
-                        details: { streaming: true }
-                    });
+        await readSseEvents(response, signal, ({ data: chunk }) => {
+            if (chunk.error) {
+                const errorMsg = chunk.error.message || JSON.stringify(chunk.error);
+                throw new Error(`API error (${chunk.error.code || chunk.error.status || 'unknown'}): ${errorMsg}`);
+            }
+
+            // Unwrap response for internal APIs
+            const data = chunk.response || chunk;
+            if (data.promptFeedback?.blockReason) {
+                throw new Error(`Google prompt blocked: ${JSON.stringify(data.promptFeedback)}`);
+            }
+            const candidate = data.candidates?.[0];
+            malformed ||= candidate?.finishReason === "MALFORMED_RESPONSE";
+            if (malformed) return;
+
+            if (candidate?.content?.parts) {
+                for (const part of candidate.content.parts) {
+                    if (part.text) {
+                        accumulatedText += part.text;
+                        onUpdate?.({
+                            content: [{ type: "text", text: accumulatedText }],
+                            details: { streaming: true }
+                        });
+                    }
                 }
             }
-        }
 
-        // Capture metadata from final chunk
-        if (candidate?.groundingMetadata) {
-            groundingMetadata = candidate.groundingMetadata;
-        }
-        // Handle both camelCase and snake_case
-        if (candidate?.urlContextMetadata || candidate?.url_context_metadata) {
-            urlContextMetadata = candidate.urlContextMetadata || candidate.url_context_metadata;
-        }
-    });
+            // Capture metadata from final chunk
+            if (candidate?.groundingMetadata) {
+                groundingMetadata = candidate.groundingMetadata;
+            }
+            // Handle both camelCase and snake_case
+            if (candidate?.urlContextMetadata || candidate?.url_context_metadata) {
+                urlContextMetadata = candidate.urlContextMetadata || candidate.url_context_metadata;
+            }
+        });
+
+        if (!malformed) break;
+        if (attempt > 0) throw new Error("Google returned MALFORMED_RESPONSE after retrying");
+    }
 
     const searchDetails = extractGoogleSearchDetails(groundingMetadata);
     await resolveGoogleGroundingRedirectUrls(searchDetails.searchResults, searchDetails.citations, signal);
