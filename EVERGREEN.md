@@ -1,6 +1,6 @@
 ## Summary
 - Provider-native web search uses only the selected Pi session model; never fall back.
-- Gemini alone exposes URL Context, including native YouTube video inputs.
+- The `google-generative-ai` transport exposes URL Context, including native YouTube video inputs. Google AI Ultra's separate `google-interactions` transport (including its Gemini Helium default) is not supported.
 - Pi touchpoints: tool registration, lifecycle events, active tools, model/auth context.
 - No internal Pi imports or undocumented Pi APIs are used; auth has a legacy fallback.
 - Raw provider SSE, OAuth conventions and verification metadata are the main risks.
@@ -18,7 +18,8 @@ History confirms selected-model-only routing and deliberate Codex/Claude OAuth s
 ## Pi integration (public APIs)
 `ExtensionAPI.registerTool`, `on`, `getActiveTools`, `setActiveTools` register and gate tools.
 `session_start`, `session_tree`, `model_select` synchronize capability changes.
-`ExtensionContext.model`, `modelRegistry.getApiKeyAndHeaders` resolve selected-model auth.
+`ExtensionContext.model`, `modelRegistry.getApiKeyAndHeaders` resolve selected-model auth for each call; no registry or runtime is retained across sessions.
+Gemini applies Pi's resolved headers after transport defaults, honoring case-insensitive overrides and `null` deletions.
 Legacy registries can use `getApiKey`; `getSystemPrompt` supplies Claude OAuth identity.
 Tool schemas use TypeBox; results/updates carry text and structured details.
 `truncateHead`, `DEFAULT_MAX_BYTES`, `DEFAULT_MAX_LINES` bound displayed output.

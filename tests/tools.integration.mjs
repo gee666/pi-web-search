@@ -24,7 +24,14 @@ test('registered tools preserve selected-provider search evidence and Gemini URL
     getSystemPrompt: () => "PRIVATE-SENTINEL\n\nYou are Claude Code, Anthropic's official CLI for Claude.\n\nOTHER-PRIVATE-SENTINEL",
     modelRegistry: {
       getAvailable() { assert.fail('never select a fallback model'); },
-      async getApiKeyAndHeaders(model) { assert.equal(model, ctx.model); return { ok: true, apiKey: model.api === 'anthropic-messages' ? 'sk-ant-oat-harmless' : 'harmless-key' }; },
+      async getApiKeyAndHeaders(model) {
+        assert.equal(model, ctx.model);
+        return {
+          ok: true,
+          apiKey: model.api === 'anthropic-messages' ? 'sk-ant-oat-harmless' : 'harmless-key',
+          headers: model.api === 'google-generative-ai' ? { 'X-Goog-Api-Key': 'override-key', accept: null } : undefined,
+        };
+      },
     },
   };
   try {
@@ -47,7 +54,8 @@ test('registered tools preserve selected-provider search evidence and Gemini URL
       const request = requests.at(-1);
       if (api === 'google-generative-ai') {
         assert.equal(request.path, `/v1/models/${ctx.model.id}:streamGenerateContent?alt=sse`);
-        assert.equal(request.headers['x-goog-api-key'], 'harmless-key');
+        assert.equal(request.headers['x-goog-api-key'], 'override-key');
+        assert.equal(request.headers.accept, '*/*');
       } else assert.equal(request.body.model, ctx.model.id);
       assert.match(JSON.stringify(request.body), /intent query/); assert.match(JSON.stringify(request.body), /https:\/\/example.com\/source/);
       assert.doesNotMatch(JSON.stringify(request.body), /PRIVATE-SENTINEL/);
@@ -83,7 +91,7 @@ test('registered tools preserve selected-provider search evidence and Gemini URL
       assert.equal(r.details.grounded, false); assert.match(r.content[0].text, /No verified/);
     }
     const before = requests.length;
-    ctx.model = { id: 'unsupported', provider: 'local', api: 'openai-completions' };
+    ctx.model = { id: 'gemini-helium', provider: 'google-ai-ultra', api: 'google-interactions' };
     hooks.model_select({ model: ctx.model }); assert.deepEqual(active, ['read']);
     const denied = await tools.get('web_search').execute('denied', { query: 'q' }, undefined, undefined, ctx);
     assert.equal(denied.details.error, 'missing_config'); assert.equal(requests.length, before);

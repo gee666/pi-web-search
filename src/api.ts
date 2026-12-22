@@ -496,12 +496,12 @@ async function callGoogleStream(
 
     const req = config.buildRequest(model, body);
 
-    // Handle auth
-    if (auth.headers) {
-        Object.assign(req.headers, auth.headers);
-    }
-    if (auth.apiKey) {
-        req.headers["x-goog-api-key"] = auth.apiKey;
+    const headers = new Headers(req.headers);
+    if (auth.apiKey) headers.set("x-goog-api-key", auth.apiKey);
+    // Pi resolves models.json overrides and preserves explicit header deletions.
+    for (const [name, value] of Object.entries(auth.headers ?? {})) {
+        if (value === null) headers.delete(name);
+        else headers.set(name, value);
     }
 
     let accumulatedText: string;
@@ -512,7 +512,7 @@ async function callGoogleStream(
         signal?.throwIfAborted();
         const response = await fetch(req.url, {
             method: "POST",
-            headers: req.headers,
+            headers,
             body: JSON.stringify(req.body),
             signal
         });
